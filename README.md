@@ -1,2 +1,2 @@
-# booth-studio-renderer
-Cloud rendering engine for Booth Studio
+# Booth Studio renderer pilot
+Build via GitHub Actions. Image: ghcr.io/ashleigh-road/booth-studio-renderer:pilot. Code only; never commit client scenes or credentials. Runpod queue worker accepts input.scene_url (signed Supabase download), input.output_url (signed upload), gzip (optional), long_edge and samples. Private image requires registry authentication or explicitly making only the container package public. GPU rendering and signed upload need live validation. Blender 4.5.3, CUDA/OptiX, no CPU fallback. 
