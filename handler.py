@@ -1,6 +1,6 @@
-import os, tempfile, subprocess, pathlib, gzip
+import os, tempfile, subprocess, pathlib, gzip, json, re, hashlib
 import requests, runpod
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 HOST='vlrfcevgufsqxqybwagg.supabase.co'
 def url(value):
     p=urlparse(value)
@@ -21,6 +21,27 @@ def handler(job):
                     total+=len(chunk)
                     if total>512*1024*1024: raise ValueError('Scene too large')
                     f.write(chunk)
+        scene=json.loads(src.read_text())
+        refs=scene.pop('asset_refs',{})
+        if refs:
+            owner=unquote(urlparse(i['scene_url']).path).split('/booth-projects/')[1].split('/')[0]
+            total=0
+            for key,ref in refs.items():
+                if not re.fullmatch(r'texture_\d+',key): raise ValueError('Invalid texture key')
+                p=urlparse(url(ref))
+                match=re.fullmatch('/storage/v1/object/sign/booth-projects/'+re.escape(owner)+r'/assets/([a-f0-9]{64})\.png',unquote(p.path))
+                if not match: raise ValueError('Invalid private asset reference')
+                dest=root/(key+'.png'); digest=hashlib.sha256()
+                with requests.get(ref,stream=True,timeout=(15,120),allow_redirects=False) as response:
+                    response.raise_for_status()
+                    with dest.open('wb') as f:
+                        for chunk in response.iter_content(1024*1024):
+                            total+=len(chunk)
+                            if total>2*1024**3 or f.tell()+len(chunk)>50*1024**2: raise ValueError('Texture transfer safety limit exceeded')
+                            digest.update(chunk);f.write(chunk)
+                if digest.hexdigest()!=match.group(1): raise ValueError('Texture checksum mismatch')
+                scene['assets'][key]={'local':key+'.png'}
+            src.write_text(json.dumps(scene))
         subprocess.run(['blender','-b','--python-exit-code','1','-P','/app/render.py','--',str(src),str(out),str(edge),str(samples)],check=True,timeout=900)
         with out.open('rb') as f:
             r=requests.put(url(i['output_url']),data=f,headers={'Content-Type':'image/png'},timeout=120,allow_redirects=False);r.raise_for_status()
