@@ -26,7 +26,11 @@ scale=.3048
 with tempfile.TemporaryDirectory() as tmp:
     images={}
     for key,data in s['assets'].items():
-        p=pathlib.Path(tmp)/(key+'.png');p.write_bytes(base64.b64decode(data.split(',',1)[1]));im=bpy.data.images.load(str(p));im.pack();images[key]=im
+        if isinstance(data,dict):
+            p=pathlib.Path(args[0]).parent/(key+'.png')
+        else:
+            p=pathlib.Path(tmp)/(key+'.png');p.write_bytes(base64.b64decode(data.split(',',1)[1]))
+        im=bpy.data.images.load(str(p));images[key]=im
     mats={}
     def linear(x): return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
     def material(f):
@@ -58,4 +62,4 @@ with tempfile.TemporaryDirectory() as tmp:
     if s.get('environment')!='hall':
         bpy.ops.mesh.primitive_plane_add(size=1800,location=(12,9,-.025))
         ground=bpy.context.object;ground.name='Seamless studio ground';mat=bpy.data.materials.new('Neutral matte ground');mat.use_nodes=True;bs=mat.node_tree.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(.36,.36,.36,1);bs.inputs['Roughness'].default_value=.95;ground.data.materials.append(mat)
-    scene.render.image_settings.file_format='PNG';scene.render.filepath=output;bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(output).with_suffix('.blend')));bpy.ops.render.render(write_still=True)
+    scene.render.image_settings.file_format='PNG';scene.render.filepath=output;bpy.ops.render.render(write_still=True)
